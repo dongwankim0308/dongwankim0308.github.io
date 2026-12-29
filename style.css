@@ -128,7 +128,7 @@ body[data-tab=cal] main>:not(#cal),body[data-tab=bank] main>:not(#bank),body[dat
 .kinds [aria-pressed=true]{background:#371c2a;color:var(--pink);font-weight:700}
 .pick.halves{grid-template-columns:repeat(2,minmax(0,1fr))}
 .chores{align-content:start;justify-items:stretch}
-#chores{display:grid;gap:8px}
+#chores{display:grid;gap:8px;justify-self:stretch}
 #chores button{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:56px;padding:10px 16px;border:2px solid transparent;border-radius:14px;background:#0d080b;font-size:18px;text-align:left}
 #chores button:hover{background:#23151c}
 #chores [aria-pressed=true]{border-color:var(--pink)}
