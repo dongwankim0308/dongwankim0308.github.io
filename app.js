@@ -122,12 +122,12 @@ const redraw = function (box, html) {
   Object.keys(typed).forEach(function (i) { if ($(i)) $(i).value = typed[i]; });
   if (focus && focus.indexOf('add-') === 0 && box.contains($(focus))) $(focus).focus();
 };
-/* 이름과 주소로 지도 검색을 여는 버튼들: 국내여행은 네이버지도, 카카오맵, 구글맵, 해외여행은 구글맵만 */
+/* 이름과 주소로 지도 검색을 여는 버튼: 국내여행은 카카오맵, 해외여행은 구글맵 */
 const mapLinks = function (kind, place, addr) {
   if (!place && !addr) return '';
-  const q = encodeURIComponent([place, addr].filter(Boolean).join(' ')), list = [['구글맵', 'https://www.google.com/maps/search/?api=1&query=' + q]];
-  if (kind !== '해외여행') list.unshift(['네이버지도', 'https://map.naver.com/p/search/' + encodeURIComponent((addr || place).replace(/\//g, ' '))], ['카카오맵', 'https://map.kakao.com/link/search/' + q.replace(/%2F/g, '%20')]);
-  return list.map(function (m) { return '<a class="map" target="_blank" rel="noopener noreferrer" href="' + esc(m[1]) + '" aria-label="' + esc((place || addr) + ' ' + m[0] + '에서 보기') + '">' + m[0] + '</a>'; }).join('');
+  const q = [place, addr].filter(Boolean).join(' '), abroad = kind === '해외여행', name = abroad ? '구글맵' : '카카오맵';
+  const url = abroad ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q) : 'https://map.kakao.com/link/search/' + encodeURIComponent(q.replace(/\//g, ' '));
+  return '<a class="map" target="_blank" rel="noopener noreferrer" href="' + esc(url) + '" aria-label="' + esc((place || addr) + ' ' + name + '에서 보기') + '">' + name + '에서 보기</a>';
 };
 const costOf = function (p) { return p.cost * (p.each ? 2 : 1); };
 const tripDays = function (t) { return Math.max(t.from ? gap(t.from, t.to) + 1 : 1, t.plans.reduce(function (m, p) { return Math.max(m, p.day); }, 1)); };
