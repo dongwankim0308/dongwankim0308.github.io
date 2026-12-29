@@ -312,6 +312,88 @@ wheel('eat', '메뉴 고를 사람', ['지현', '동완'], PEOPLE, turnOf);
 wheel('date', '데이트 고르기', ['야외 데이트', '실내 데이트', '집 데이트'], PINKS, function (x) { return '오늘은 ' + x + '!'; });
 wheel('date', '데이트 고를 사람', ['지현', '동완'], PEOPLE, turnOf);
 
+/* 추천 뽑기: ideas.js 목록에서 고른다. 요즘 철에 맞는 것만, 최근에 나온 열 개는 빼고 */
+const lotto = function (home, title, ideas, label) {
+  const el = document.createElement('div');
+  const N = 15, R = 126, r = 19, tones = PINKS.map(function (c) { return c[0]; }), balls = [];
+  for (let i = 0; i < N; i++) balls.push({ x: (i % 5 - 2) * 40, y: Math.floor(i / 5) * 40 - 20, vx: 0, vy: 0, c: tones[i % 3] });
+  el.className = 'spin lotto';
+  el.innerHTML = '<h2>' + title + '</h2><svg viewBox="-150 -140 300 370" aria-hidden="true">' +
+    '<path d="M-74 112H74L96 214H-96Z" fill="#8a3560"/><rect x="-108" y="208" width="216" height="16" rx="8" fill="#5b2240"/>' +
+    '<circle r="134" fill="#0d080b"/><circle r="130" fill="#2b1923"/>' +
+    '<rect x="-27" y="124" width="54" height="76" rx="27" fill="#0d080b"/>' +
+    '<g class="balls">' + balls.map(function (b) { return '<circle r="' + r + '" fill="' + b.c + '"/>'; }).join('') + '</g>' +
+    '<path d="M-92-62A112 112 0 0 1-34-106" fill="none" stroke="#fff1f6" stroke-width="9" stroke-linecap="round" opacity=".28"/><circle r="130" fill="none" stroke="#ff7fb0" stroke-width="6"/></svg>' +
+    '<div class="res" role="status"></div><button class="main">뽑기</button>';
+  $(home).append(el);
+  const dots = el.querySelectorAll('.balls circle'), res = el.querySelector('.res'), btn = el.querySelector('.main');
+  const paint = function () { balls.forEach(function (b, i) { dots[i].setAttribute('cx', b.x.toFixed(1)); dots[i].setAttribute('cy', b.y.toFixed(1)); }); };
+  const step = function (mix) {
+    balls.forEach(function (b) {
+      if (b.out) return;
+      b.vy += .35;
+      if (mix) { b.vx += (Math.random() - .5) * 3.4; b.vy += (Math.random() - .5) * 3.4 - (b.y > 30 ? 1.5 : 0); }
+      b.vx *= .985; b.vy *= .985;
+      const v = Math.hypot(b.vx, b.vy); if (v > 11) { b.vx *= 11 / v; b.vy *= 11 / v; }
+      b.x += b.vx; b.y += b.vy;
+    });
+    for (let k = 0; k < 3; k++) {
+      for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
+        const a = balls[i], b = balls[j];
+        if (a.out || b.out) continue;
+        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || .01;
+        if (d >= 2 * r) continue;
+        const ux = dx / d, uy = dy / d, push = (2 * r - d) / 2, p = (a.vx - b.vx) * ux + (a.vy - b.vy) * uy;
+        a.x -= ux * push; a.y -= uy * push; b.x += ux * push; b.y += uy * push;
+        if (p > 0) { a.vx -= p * .9 * ux; a.vy -= p * .9 * uy; b.vx += p * .9 * ux; b.vy += p * .9 * uy; }
+      }
+      balls.forEach(function (b) {
+        const d = Math.hypot(b.x, b.y);
+        if (b.out || d <= R - r) return;
+        const ux = b.x / d, uy = b.y / d, p = b.vx * ux + b.vy * uy;
+        b.x = ux * (R - r); b.y = uy * (R - r);
+        if (p > 0) { b.vx -= 1.6 * p * ux; b.vy -= 1.6 * p * uy; }
+      });
+    }
+  };
+  for (let i = 0; i < 240; i++) step(false);
+  paint();
+  const pick = function () {
+    const month = new Date().getMonth() + 1, all = [];
+    Object.keys(ideas).forEach(function (k) { ideas[k].forEach(function (x) { if (typeof x === 'string') all.push([x, k]); else if (x.indexOf(month) > 0) all.push([x[0], k]); }); });
+    let old = [];
+    try { old = JSON.parse(localStorage.getItem('duo-drawn-' + home)) || []; } catch (e) {}
+    const fresh = all.filter(function (x) { return old.indexOf(x[0]) < 0; }), got = fresh[lot(fresh.length)];
+    store('duo-drawn-' + home, JSON.stringify([got[0]].concat(old).slice(0, 10)));
+    return got;
+  };
+  btn.onclick = function () {
+    const got = pick();
+    btn.disabled = true; res.className = 'res'; res.innerHTML = '<small>섞는 중이에요</small>';
+    const done = function () { res.innerHTML = '<small>' + label + ', ' + got[1] + '</small><b>' + esc(got[0]) + '</b>'; res.className = 'res pop'; btn.disabled = false; btn.textContent = '다시 뽑기'; };
+    balls.forEach(function (b) { if (b.out) { b.out = false; b.x = 0; b.y = -80; b.vx = b.vy = 0; } });
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
+    let t = 0, last = 0, ball = null, spare = 0;
+    const frame = function (now) {
+      spare = Math.min(4, spare + (last ? (now - last) / 16.67 : 1)); last = now;
+      for (; spare >= 1; spare--) {
+        t++; step(t < 150);
+        if (t === 175) { ball = balls.reduce(function (a, b) { return Math.hypot(b.x, b.y - R) < Math.hypot(a.x, a.y - R) ? b : a; }); ball.out = true; ball.vx = 0; ball.vy = 0; }
+        if (ball) {
+          ball.x *= .8;
+          ball.vy += .5; ball.y += ball.vy;
+          if (ball.y > 174) { ball.y = 174; ball.vy *= -.45; }
+        }
+      }
+      paint();
+      if (t === 0 || t < 225) requestAnimationFrame(frame); else done();
+    };
+    requestAnimationFrame(frame);
+  };
+};
+lotto('eat2', '진짜 뭐 먹지?', MENUS, '오늘의 추천 메뉴');
+lotto('date2', '진짜 뭐 하지?', DATES, '오늘의 추천 데이트');
+
 /* 청소 당첨: 청소를 하나 고르고 사람 룰렛을 돌리면 걸린 사람이 목록에 적힌다 */
 const CHORES = ['설거지', '화장실', '집', '빨래', '분리수거'];
 let chore = 0, caught = {};
