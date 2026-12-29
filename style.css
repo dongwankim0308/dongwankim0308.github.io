@@ -4,7 +4,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);color-scheme:dark;font:16px/1.5 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
 h1,h2,h3,p{margin:0}
 h1,h2,h3{font-family:Jua,"IBM Plex Sans KR",sans-serif;font-weight:400;line-height:1.1}
-button,input,textarea{font:inherit;color:inherit}
+button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:12px;padding:8px 14px}
 button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid var(--pink);outline-offset:2px}
@@ -13,10 +13,10 @@ button:disabled{opacity:.5;cursor:default}
 .soft{background:#2b1923}
 .soft:hover{background:#3a2230}
 .warn{color:#ff9d9d}
-input:not([type=checkbox]):not([type=radio]),textarea{width:100%;min-height:48px;background:#0d080b;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px}
+input:not([type=checkbox]):not([type=radio]),textarea,select{width:100%;min-height:48px;background:#0d080b;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px}
 textarea{min-height:76px;resize:vertical;display:block}
 label{display:block;font-size:14px;color:var(--dim)}
-label>input,label>textarea{margin-top:4px;color:var(--ink)}
+label>input,label>textarea,label>select{margin-top:4px;color:var(--ink)}
 
 .sky{position:relative;overflow:hidden;background:#21101a}
 .sky svg{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -117,11 +117,36 @@ dialog h2{font-size:26px}
 #toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;background:#fff1f6;color:#1c0710;padding:10px 18px;border-radius:12px;max-width:calc(100vw - 32px);z-index:9}
 #demo{background:#ffd3e3;color:#1c0710;font-size:14px;text-align:center;padding:7px 14px}
 .busy{opacity:.6}
-#tabs{max-width:1240px;margin:auto;padding:18px 20px 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#tabs{max-width:1240px;margin:auto;padding:18px 20px 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 #tabs button{background:var(--panel);min-height:54px;font:400 21px/1 Jua,sans-serif}
 #tabs button:hover{background:#23151c}
 #tabs [aria-pressed=true],#tabs [aria-pressed=true]:hover{background:var(--pink);color:var(--on)}
-body[data-tab=cal] main>:not(#cal),body[data-tab=bank] main>:not(#bank),body[data-tab=eat] main>:not(#eat),body[data-tab=date] main>:not(#date){display:none}
+body[data-tab=cal] main>:not(#cal),body[data-tab=bank] main>:not(#bank),body[data-tab=eat] main>:not(#eat),body[data-tab=date] main>:not(#date),body[data-tab=trip] main>:not(#trip){display:none}
+.kinds{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.kinds button{background:var(--panel);padding:8px 18px}
+.kinds button:hover{background:#23151c}
+.kinds [aria-pressed=true]{background:#371c2a;color:var(--pink);font-weight:700}
+.pick.halves{grid-template-columns:repeat(2,minmax(0,1fr))}
+.trip{padding:20px;margin-bottom:18px}
+.trip h3{font-size:26px}
+.trip .fund{max-width:560px}
+.plan{border-top:1px solid var(--line);margin-top:20px;padding-top:18px}
+.plan>h4{margin:0 0 2px;font:400 21px/1.2 Jua,sans-serif}
+.plan .days{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:18px 24px;margin-top:14px}
+.plan h5{margin:0;font:400 18px/1.2 Jua,sans-serif;color:var(--pink)}
+.plan h5 small{display:inline;font:400 14px/1.2 "IBM Plex Sans KR",sans-serif;color:var(--dim);margin-left:8px}
+.plan .head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.plan .head button{font-size:14px}
+.plan .item{background:#0d080b;grid-template-columns:48px minmax(0,1fr) auto;margin-bottom:0}
+.plan .item:hover{background:#23151c}
+.plan .item time{color:var(--dim);font-size:15px;font-variant-numeric:tabular-nums}
+.plan .cost{text-align:right;white-space:nowrap}
+.plan .cost b{font-size:15px;font-weight:500}
+.plan .cost small{font-size:13px}
+.stop{background:#0d080b;border-radius:14px;margin-bottom:6px}
+.map{display:inline-flex;align-items:center;min-height:44px;color:var(--pink);font-size:15px;font-weight:500;text-underline-offset:3px}
+.stop .map{margin-left:74px}
+.plan .none{padding:2px 0 6px;font-size:15px}
 .wheels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;max-width:980px;margin:auto}
 .spin{overflow:hidden;background:var(--panel);border-radius:22px;padding:24px 20px;display:grid;justify-items:center;gap:16px;text-align:center}
 .spin h2{font-size:28px}
@@ -146,8 +171,9 @@ body[data-tab=cal] main>:not(#cal),body[data-tab=bank] main>:not(#bank),body[dat
  #photo svg{display:none}
  #photo img{right:0;width:100%;-webkit-mask-image:linear-gradient(#000 62%,transparent);mask-image:linear-gradient(#000 62%,transparent)}
  .split{grid-template-columns:minmax(0,1fr)}
- #tabs{padding:12px 12px 0;grid-template-columns:repeat(2,minmax(0,1fr))}
- #tabs button{font-size:18px;padding:8px 4px}
+ #tabs{padding:12px 12px 0;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+ #tabs button{font-size:17px;padding:8px 2px;grid-column:span 2}
+ #tabs button:nth-child(n+4){grid-column:span 3}
  .wheels{grid-template-columns:minmax(0,1fr);gap:14px}
  .wheel{max-width:320px}
  #addSpend{flex:1 0 100%}

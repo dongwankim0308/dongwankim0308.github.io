@@ -20,6 +20,8 @@ let token = null, me = null, events = [], goals = [], sel = now(), first = null,
 let firstDay = '';
 let photoVer = null;
 let editing = null, editGoal = null, editSpend = null, spends = [], cat = '';
+let trips = [], editTrip = null, editPlan = null, planTrip = null, kind = '';
+const KINDS = ['국내여행', '해외여행'];
 const off = {};
 try { token = localStorage.getItem('duo-token'); } catch (e) {}
 const keep = function (t) { token = t; try { t ? localStorage.setItem('duo-token', t) : localStorage.removeItem('duo-token'); } catch (e) {} };
@@ -39,9 +41,10 @@ const range = function () {
 const setMonth = function (d) { first = key(new Date(d.getFullYear(), d.getMonth(), 1)); };
 setMonth(new Date());
 
+const DLGS = ['eventDlg', 'goalDlg', 'spendDlg', 'tripDlg', 'planDlg'];
 const show = function (inside) {
   $('wait').hidden = true; $('app').hidden = !inside; $('login').hidden = inside;
-  if (!inside) ['eventDlg', 'goalDlg', 'spendDlg'].forEach(function (i) { if ($(i).open) $(i).close(); });
+  if (!inside) DLGS.forEach(function (i) { if ($(i).open) $(i).close(); });
 };
 let toastT;
 const toast = function (msg) { $('toast').textContent = msg; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { $('toast').hidden = true; }, 4000); };
@@ -50,7 +53,7 @@ const run = async function (name, args) {
   const n = ++seq, r = range();
   const res = await call(name, Object.assign({}, r, args));
   if (res.ok) {
-    if (n === seq) { me = res.data.who; firstDay = res.data.first || ''; Object.assign(NAMES, res.data.names); drawWho(); events = res.data.events; goals = res.data.goals; spends = res.data.spends || []; show(true); loadPhoto(res.data.photo || ''); draw(); }
+    if (n === seq) { me = res.data.who; firstDay = res.data.first || ''; Object.assign(NAMES, res.data.names); drawWho(); events = res.data.events; goals = res.data.goals; spends = res.data.spends || []; trips = res.data.trips || []; show(true); loadPhoto(res.data.photo || ''); draw(); }
   } else if (res.code === 'AUTH') { keep(null); show(false); loginError(res.error); }
   return res;
 };
@@ -62,7 +65,10 @@ const reload = async function (quiet) {
 };
 
 const lastDay = function (e) { return !e.allDay && e.et === '00:00' && e.end > e.start ? plus(e.end, -1) : e.end; };
-const seen = function () { return events.filter(function (e) { return !off[e.who]; }); };
+const seen = function () {
+  const going = trips.filter(function (t) { return t.from; }).map(function (t) { return { trip: t.id, title: t.name + ' 여행', who: 'couple', allDay: true, start: t.from, end: t.to, st: '', et: '', place: '', memo: '' }; });
+  return events.concat(going).filter(function (e) { return !off[e.who]; });
+};
 const order = function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : lastDay(b) < lastDay(a) ? -1 : lastDay(b) > lastDay(a) ? 1 : a.st < b.st ? -1 : a.st > b.st ? 1 : 0; };
 
 const drawGrid = function () {
@@ -98,23 +104,52 @@ const drawDay = function () {
   const evs = seen().filter(function (e) { return e.start <= sel && lastDay(e) >= sel; }).sort(order);
   const buys = goals.filter(function (g) { return g.date === sel; });
   $('list').innerHTML = evs.map(function (e) {
-    return '<button class="item ' + e.who + '" data-ev="' + events.indexOf(e) + '"><span class="dot"></span><span><b>' + esc(e.title) + '</b><small>' + esc(NAMES[e.who] + ', ' + when(e) + (e.place ? ', ' + e.place : '')) + '</small>' + (e.memo ? '<small>' + esc(e.memo.replace(/<[^>]*>/g, ' ').slice(0, 120)) + '</small>' : '') + '</span></button>';
+    return '<button class="item ' + e.who + '"' + (e.trip ? ' data-trip="' + esc(e.trip) + '"' : ' data-ev="' + events.indexOf(e) + '"') + '><span class="dot"></span><span><b>' + esc(e.title) + '</b><small>' + esc(NAMES[e.who] + ', ' + when(e) + (e.place ? ', ' + e.place : '')) + '</small>' + (e.memo ? '<small>' + esc(e.memo.replace(/<[^>]*>/g, ' ').slice(0, 120)) + '</small>' : '') + '</span></button>';
   }).join('') + buys.map(function (g) {
     return '<button class="item couple" data-goal="' + esc(g.id) + '"><span class="dot"></span><span><b>' + esc(g.name) + ' 사는 날</b><small>' + won(Math.max(0, g.target - g.saved)) + ' 더 모으면 돼요</small></span></button>';
   }).join('') || '<p class="none">아직 일정이 없어요.</p>';
 };
+/* 모은 돈 막대와 모으기 칸: 저축 목표와 여행이 같이 쓴다 */
+const fund = function (g) {
+  const p = g.target ? Math.floor(g.saved / g.target * 100) : 0, rest = g.target - g.saved, w = Math.min(100, p);
+  return '<p class="pct" style="margin-top:10px">' + p + '%</p><div class="track" role="progressbar" aria-valuenow="' + w + '" aria-valuemin="0" aria-valuemax="100" aria-label="달성률"><i style="width:' + w + '%"></i></div><div class="cash"><span>' + won(g.saved) + ' / ' + won(g.target) + '</span><b>' + (rest > 0 ? won(rest) + ' 남음' : '목표 달성') + '</b></div>' + (g.memo ? '<small style="margin-top:6px">' + esc(g.memo) + '</small>' : '') + '<form class="add" data-add="' + esc(g.id) + '"><input id="add-' + esc(g.id) + '" inputmode="numeric" autocomplete="off" data-won placeholder="넣을 금액" aria-label="' + esc(g.name) + '에 넣을 금액"><button class="main">모으기</button></form>';
+};
+/* 다시 그려도 적던 금액과 커서를 지킨다 */
+const redraw = function (box, html) {
+  const typed = {}, focus = document.activeElement && document.activeElement.id;
+  box.querySelectorAll('.add input').forEach(function (i) { typed[i.id] = i.value; });
+  box.innerHTML = html;
+  Object.keys(typed).forEach(function (i) { if ($(i)) $(i).value = typed[i]; });
+  if (focus && focus.indexOf('add-') === 0 && box.contains($(focus))) $(focus).focus();
+};
+/* 이름과 주소로 구글맵 검색을 여는 주소 (핸드폰에서는 구글맵 앱이 열린다) */
+const mapUrl = function (place, addr) { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([place, addr].filter(Boolean).join(' ')); };
+const costOf = function (p) { return p.cost * (p.each ? 2 : 1); };
+const tripDays = function (t) { return Math.max(t.from ? gap(t.from, t.to) + 1 : 1, t.plans.reduce(function (m, p) { return Math.max(m, p.day); }, 1)); };
+const dayLabel = function (t, n) { const inside = t.from && plus(t.from, n - 1) <= t.to; return inside ? human(plus(t.from, n - 1)) : t.from ? '여행 날짜 밖' : ''; };
+const drawTrips = function () {
+  const today = now(), rank = function (t) { return !t.from ? '1' : t.to < today ? '2' + t.from : '0' + t.from; };
+  $('kinds').innerHTML = [''].concat(KINDS).map(function (k) { return '<button data-kind="' + k + '" aria-pressed="' + (kind === k) + '">' + (k || '전체') + ' ' + trips.filter(function (t) { return !k || t.kind === k; }).length + '</button>'; }).join('');
+  redraw($('trips'), trips.filter(function (t) { return !kind || t.kind === kind; }).sort(function (a, b) { return rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 : 0; }).map(function (t) {
+    const d = t.from ? gap(today, t.from) : 0, nights = t.from ? gap(t.from, t.to) : 0, cost = t.plans.reduce(function (s, p) { return s + costOf(p); }, 0);
+    const span = t.from ? human(t.from) + (nights ? ' ~ ' + human(t.to) + ', ' + nights + '박 ' + (nights + 1) + '일' : ', 당일치기') + (d > 0 ? ', ' + d + '일 남음' : t.to >= today ? ', 여행 중' : ', 다녀왔어요') : '날짜 미정';
+    let days = '';
+    for (let n = 1; n <= tripDays(t); n++) {
+      const list = t.plans.filter(function (p) { return p.day === n; }).sort(function (a, b) { const x = a.time || '99', y = b.time || '99'; return x < y ? -1 : x > y ? 1 : 0; });
+      days += '<div><div class="head"><h5>' + n + '일차<small>' + dayLabel(t, n) + '</small></h5><button class="soft" data-add-plan="' + n + '" data-of="' + esc(t.id) + '" aria-label="' + n + '일차에 계획 추가">추가</button></div>' + (list.map(function (p) {
+        return '<div class="stop"><button class="item" data-plan="' + esc(p.id) + '" data-of="' + esc(t.id) + '"><time>' + (esc(p.time) || '미정') + '</time><span><b>' + esc(p.what) + '</b>' + (p.place && p.place !== p.what ? '<small>' + esc(p.place) + '</small>' : '') + (p.addr ? '<small>' + esc(p.addr) + '</small>' : '') + (p.memo ? '<small>' + esc(p.memo) + '</small>' : '') + '</span>' + (p.cost ? '<span class="cost"><b>' + won(costOf(p)) + '</b>' + (p.each ? '<small>인당 ' + won(p.cost) + '</small>' : '') + '</span>' : '') + '</button>' + (p.place || p.addr ? '<a class="map" target="_blank" rel="noopener noreferrer" href="' + esc(mapUrl(p.place, p.addr)) + '" aria-label="' + esc(p.place || p.addr) + ' 구글맵에서 보기">구글맵에서 보기</a>' : '') + '</div>';
+      }).join('') || '<p class="none">아직 비어 있어요.</p>') + '</div>';
+    }
+    return '<article class="goal trip" id="trip-' + esc(t.id) + '"><header><div><h3>' + esc(t.name) + '</h3><small>' + esc(t.kind) + ', ' + span + '</small></div><button class="soft" data-trip="' + esc(t.id) + '" aria-label="' + esc(t.name) + ' 여행 수정">수정</button></header><div class="fund">' + fund(t) + '</div><div class="plan"><h4>계획표</h4>' + (cost ? '<small>예상 비용은 둘이 합쳐 ' + won(cost) + '</small>' : '') + '<div class="days">' + days + '</div></div></article>';
+  }).join('') || '<p class="none">' + (kind && trips.length ? '아직 ' + kind + ' 계획이 없어요.</p>' : '가고 싶은 곳을 추가하면 언제 가는지, 얼마나 모았는지 보이고 날짜별 계획표를 짤 수 있어요.</p>'));
+};
 const drawGoals = function () {
   const saved = goals.reduce(function (s, g) { return s + g.saved; }, 0);
   const left = goals.reduce(function (s, g) { return s + Math.max(0, g.target - g.saved); }, 0);
-  const typed = {};
-  document.querySelectorAll('.add input').forEach(function (i) { typed[i.id] = i.value; });
-  const focus = document.activeElement && document.activeElement.id;
-  $('goals').innerHTML = goals.length ? '<div class="sum">지금까지 함께 모은 돈<b>' + won(saved) + '</b>목표까지 ' + won(left) + ' 남았어요</div>' + goals.slice().sort(function (a, b) { return (a.date || '9') < (b.date || '9') ? -1 : 1; }).map(function (g) {
-    const p = g.target ? Math.floor(g.saved / g.target * 100) : 0, rest = g.target - g.saved, d = g.date ? gap(now(), g.date) : null;
-    return '<article class="goal"><header><div><h3>' + esc(g.name) + '</h3><small>' + (g.date ? esc(human(g.date)) + ' 구매 예정' + (d > 0 ? ', ' + d + '일 남음' : d === 0 ? ', 오늘' : ', 날짜 지남') : '구매일 미정') + '</small></div><button class="soft" data-goal="' + esc(g.id) + '" aria-label="' + esc(g.name) + ' 수정">수정</button></header><p class="pct" style="margin-top:10px">' + p + '%</p><div class="track" role="progressbar" aria-valuenow="' + Math.min(100, p) + '" aria-valuemin="0" aria-valuemax="100" aria-label="달성률"><i style="width:' + Math.min(100, p) + '%"></i></div><div class="cash"><span>' + won(g.saved) + ' / ' + won(g.target) + '</span><b>' + (rest > 0 ? won(rest) + ' 남음' : '목표 달성') + '</b></div>' + (g.memo ? '<small style="margin-top:6px">' + esc(g.memo) + '</small>' : '') + '<form class="add" data-add="' + esc(g.id) + '"><input id="add-' + esc(g.id) + '" inputmode="numeric" autocomplete="off" data-won placeholder="넣을 금액" aria-label="' + esc(g.name) + '에 넣을 금액"><button class="main">모으기</button></form></article>';
-  }).join('') : '<p class="none">함께 사고 싶은 것을 추가하면 얼마나 모았는지, 얼마가 남았는지 보여 드려요.</p>';
-  Object.keys(typed).forEach(function (i) { if ($(i)) $(i).value = typed[i]; });
-  if (focus && focus.indexOf('add-') === 0 && $(focus)) $(focus).focus();
+  redraw($('goals'), goals.length ? '<div class="sum">지금까지 함께 모은 돈<b>' + won(saved) + '</b>목표까지 ' + won(left) + ' 남았어요</div>' + goals.slice().sort(function (a, b) { return (a.date || '9') < (b.date || '9') ? -1 : 1; }).map(function (g) {
+    const d = g.date ? gap(now(), g.date) : null;
+    return '<article class="goal"><header><div><h3>' + esc(g.name) + '</h3><small>' + (g.date ? esc(human(g.date)) + ' 구매 예정' + (d > 0 ? ', ' + d + '일 남음' : d === 0 ? ', 오늘' : ', 날짜 지남') : '구매일 미정') + '</small></div><button class="soft" data-goal="' + esc(g.id) + '" aria-label="' + esc(g.name) + ' 수정">수정</button></header>' + fund(g) + '</article>';
+  }).join('') : '<p class="none">함께 사고 싶은 것을 추가하면 얼마나 모았는지, 얼마가 남았는지 보여 드려요.</p>');
 };
 const drawSpends = function () {
   const m = first.slice(0, 7), month = spends.filter(function (s) { return s.date.slice(0, 7) === m; });
@@ -169,7 +204,7 @@ const draw = function () {
   const d = date(first);
   $('monthName').textContent = d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월';
   $('filters').innerHTML = Object.keys(NAMES).map(function (w) { return '<button class="' + w + '" data-who="' + w + '" aria-pressed="' + !off[w] + '"><span class="dot"></span>' + NAMES[w] + '</button>'; }).join('');
-  drawGrid(); drawDay(); drawGoals(); drawSpends(); drawDays(); drawNext();
+  drawGrid(); drawDay(); drawGoals(); drawSpends(); drawTrips(); drawDays(); drawNext();
 };
 const move = function (n) { const d = date(first); setMonth(new Date(d.getFullYear(), d.getMonth() + n, 1)); sel = first.slice(0, 7) === now().slice(0, 7) ? now() : first; draw(); reload(); };
 
@@ -188,7 +223,7 @@ $('loginForm').onsubmit = async function (ev) {
   else loginError(res.error);
   $('loginBtn').disabled = false;
 };
-$('logout').onclick = async function () { const t = call('logout'); keep(null); seq++; events = []; goals = []; spends = []; showPhoto('', ''); show(false); loginError(''); await t; };
+$('logout').onclick = async function () { const t = call('logout'); keep(null); seq++; events = []; goals = []; spends = []; trips = []; showPhoto('', ''); show(false); loginError(''); await t; };
 $('pickPhoto').onclick = function () { $('photoFile').click(); };
 $('photoFile').onchange = async function () {
   const f = $('photoFile').files[0];
@@ -213,17 +248,19 @@ $('today').onclick = function () { setMonth(new Date()); sel = now(); draw(); re
 $('filters').onclick = function (e) { const b = e.target.closest('[data-who]'); if (b) { off[b.dataset.who] = !off[b.dataset.who]; draw(); } };
 $('grid').onclick = function (e) { const b = e.target.closest('[data-day]'); if (!b) return; sel = b.dataset.day; drawGrid(); drawDay(); const n = $('grid').querySelector('[data-day="' + sel + '"]'); if (n) n.focus({ preventScroll: true }); };
 const openGoalFrom = function (e) { const b = e.target.closest('[data-goal]'); if (b) openGoal(goals.find(function (g) { return g.id === b.dataset.goal; })); return b; };
-$('list').onclick = function (e) { const b = e.target.closest('[data-ev]'); if (b) openEvent(events[b.dataset.ev]); else openGoalFrom(e); };
+$('list').onclick = function (e) { const b = e.target.closest('[data-ev]'); if (b) openEvent(events[b.dataset.ev]); else if (e.target.closest('[data-trip]')) { tab('trip'); kind = ''; drawTrips(); const a = $('trip-' + e.target.closest('[data-trip]').dataset.trip); if (a) a.scrollIntoView(); } else openGoalFrom(e); };
 $('goals').onclick = openGoalFrom;
-$('goals').onsubmit = async function (e) {
+const collect = function (name) { return async function (e) {
   e.preventDefault();
   const f = e.target, input = f.querySelector('input'), b = f.querySelector('button'), n = num(input.value);
   if (!n) { toast('넣을 금액을 적어 주세요.'); return; }
   b.disabled = true; input.value = '';
-  const res = await run('addMoney', { id: f.dataset.add, amount: n });
+  const res = await run(name, { id: f.dataset.add, amount: n });
   b.disabled = false;
   if (res.ok) toast(won(n) + ' 모았어요.'); else { input.value = n.toLocaleString('ko-KR'); toast(res.error); }
-};
+}; };
+$('goals').onsubmit = collect('addMoney');
+$('trips').onsubmit = collect('addTrip');
 document.addEventListener('input', function (e) { if ('won' in e.target.dataset) { const n = num(e.target.value); e.target.value = n ? n.toLocaleString('ko-KR') : ''; } });
 $('tabs').onclick = function (e) { const b = e.target.closest('[data-tab]'); if (b) tab(b.dataset.tab); };
 const tab = function (t) { document.body.dataset.tab = t; $('tabs').querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.tab === t); }); };
@@ -368,7 +405,59 @@ wire($('spendDlg'), function () {
   return { spend: v };
 }, 'saveSpend', ['deleteSpend', function () { return { id: editSpend.id }; }]);
 
-const idle = function () { return token && !document.hidden && !$('app').hidden && !$('eventDlg').open && !$('goalDlg').open && !$('spendDlg').open; };
+const openTrip = function (t) {
+  editTrip = t || null;
+  $('tripH').textContent = t ? '여행 수정' : '여행 추가';
+  document.querySelector('[name=kind][value="' + (t ? t.kind : kind || KINDS[0]) + '"]').checked = true;
+  $('tName').value = t ? t.name : ''; $('tFrom').value = t ? t.from : ''; $('tTo').value = t ? t.to : '';
+  $('tTarget').value = t ? t.target.toLocaleString('ko-KR') : ''; $('tSaved').value = t && t.saved ? t.saved.toLocaleString('ko-KR') : ''; $('tMemo').value = t ? t.memo : '';
+  prep($('tripDlg'), !!t);
+};
+const planHint = function () {
+  const n = num($('pCost').value), place = $('pPlace').value.trim(), addr = $('pAddr').value.trim();
+  $('pSum').hidden = !(n && $('pEach').value); $('pSum').textContent = '두 사람이면 ' + won(n * 2);
+  $('pMap').hidden = !(place || addr); $('pMap').href = mapUrl(place, addr);
+};
+$('planDlg').addEventListener('input', planHint);
+const openPlan = function (t, p, day) {
+  editPlan = p || null; planTrip = t;
+  $('planH').textContent = p ? '계획 수정' : '계획 추가';
+  let days = '';
+  for (let n = 1; n <= Math.min(60, tripDays(t) + (t.from ? 0 : 1)); n++) { const l = dayLabel(t, n); days += '<option value="' + n + '">' + n + '일차' + (l ? ', ' + l : '') + '</option>'; }
+  $('pDay').innerHTML = days; $('pDay').value = p ? p.day : day;
+  $('pWhat').value = p ? p.what : ''; $('pTime').value = p ? p.time : ''; $('pCost').value = p && p.cost ? p.cost.toLocaleString('ko-KR') : ''; $('pMemo').value = p ? p.memo : '';
+  $('pEach').value = !p || p.each || !p.cost ? '1' : ''; $('pPlace').value = p ? p.place : ''; $('pAddr').value = p ? p.addr : '';
+  planHint();
+  prep($('planDlg'), !!p);
+};
+$('addTrip').onclick = function () { openTrip(); };
+$('kinds').onclick = function (e) { const b = e.target.closest('[data-kind]'); if (b) { kind = b.dataset.kind; drawTrips(); const n = $('kinds').querySelector('[data-kind="' + kind + '"]'); if (n) n.focus(); } };
+$('tFrom').onchange = function () { if ($('tFrom').value && (!$('tTo').value || $('tTo').value < $('tFrom').value)) $('tTo').value = $('tFrom').value; };
+$('trips').onclick = function (e) {
+  const b = e.target.closest('[data-trip],[data-plan],[data-add-plan]');
+  if (!b) return;
+  const t = trips.find(function (x) { return x.id === (b.dataset.trip || b.dataset.of); });
+  if (b.dataset.trip) openTrip(t);
+  else openPlan(t, t.plans.find(function (p) { return p.id === b.dataset.plan; }), b.dataset.addPlan);
+};
+wire($('tripDlg'), function () {
+  const v = { kind: document.querySelector('[name=kind]:checked').value, name: $('tName').value.trim(), from: $('tFrom').value, to: $('tTo').value, target: num($('tTarget').value), saved: num($('tSaved').value), memo: $('tMemo').value.trim() };
+  if (!v.name) return '어디로 가는지 적어 주세요.';
+  if (!v.from !== !v.to) return '가는 날과 오는 날을 둘 다 골라 주세요. 아직 모르면 둘 다 비워 두세요.';
+  if (v.to < v.from) return '오는 날이 가는 날보다 빨라요.';
+  if (!v.target) return '모을 금액을 적어 주세요.';
+  if (editTrip) v.id = editTrip.id;
+  if (kind) kind = v.kind;
+  return { trip: v };
+}, 'saveTrip', ['deleteTrip', function () { return { id: editTrip.id }; }]);
+wire($('planDlg'), function () {
+  const v = { trip: planTrip.id, day: Number($('pDay').value), time: $('pTime').value, what: $('pWhat').value.trim(), memo: $('pMemo').value.trim(), cost: num($('pCost').value), each: !!$('pEach').value, place: $('pPlace').value.trim(), addr: $('pAddr').value.trim() };
+  if (!v.what) return '할 일을 적어 주세요.';
+  if (editPlan) v.id = editPlan.id;
+  return { plan: v };
+}, 'savePlan', ['deletePlan', function () { return { id: editPlan.id }; }]);
+
+const idle = function () { return token && !document.hidden && !$('app').hidden && !DLGS.some(function (i) { return $(i).open; }); };
 document.addEventListener('visibilitychange', function () { if (idle()) reload(true); });
 setInterval(function () { if (idle()) reload(true); }, 90000);
 const art = function () { $('topArt').setAttribute('viewBox', innerWidth < 700 ? '420 0 600 290' : '0 0 1200 290'); };
