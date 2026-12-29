@@ -229,6 +229,47 @@ $('tabs').onclick = function (e) { const b = e.target.closest('[data-tab]'); if 
 const tab = function (t) { document.body.dataset.tab = t; $('tabs').querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.tab === t); }); };
 tab('cal');
 
+/* 룰렛: 항목마다 같은 크기, 뽑기는 먼저 고르게 정하고 그 칸에 멈추게 돌린다 */
+const PINKS = [['#ff7fb0', '#1c0710'], ['#ffe3ee', '#1c0710'], ['#8a3560', '#fff1f6']];
+const PEOPLE = [['#b794ff', '#170a1c'], ['#63b0ff', '#170a1c']];
+const lot = function (n) {
+  const box = new Uint32Array(1), limit = Math.floor(4294967296 / n) * n;
+  do crypto.getRandomValues(box); while (box[0] >= limit);
+  return box[0] % n;
+};
+const wheel = function (home, title, items, colors, say) {
+  const n = items.length, step = 360 / n, el = document.createElement('div');
+  const at = function (deg, r) { const a = (deg - 90) * Math.PI / 180; return (r * Math.cos(a)).toFixed(2) + ' ' + (r * Math.sin(a)).toFixed(2); };
+  const slices = items.map(function (name, i) {
+    const c = colors[i % colors.length], mid = i * step, p = at(mid, n > 3 ? 98 : 88).split(' ');
+    return '<path d="M0 0L' + at(mid - step / 2, 150) + 'A150 150 0 0 1 ' + at(mid + step / 2, 150) + 'Z" fill="' + c[0] + '" stroke="#0d080b" stroke-width="2"/>' +
+      '<text x="' + p[0] + '" y="' + p[1] + '" fill="' + c[1] + '" transform="rotate(' + mid + ' ' + p.join(' ') + ')"' + (n > 3 ? ' style="font-size:21px"' : '') + '>' + name + '</text>';
+  }).join('');
+  const heart = 'M12 21C5 15.5 1 11.5 1 7a5.8 5.8 0 0 1 11-2.6A5.8 5.8 0 0 1 23 7c0 4.5-4 8.500-11 14Z';
+  el.className = 'spin';
+  el.innerHTML = '<h2>' + title + '</h2><div class="wheel"><svg class="pin" viewBox="0 0 24 22" aria-hidden="true"><path d="' + heart + '" fill="#ff4f90" stroke="#0d080b" stroke-width="1.5"/></svg>' +
+    '<svg class="disc" viewBox="-154 -154 308 308" role="img" aria-label="' + items.join(', ') + '"><circle r="153" fill="#0d080b"/>' + slices +
+    '<circle r="27" fill="#0d080b"/><path transform="translate(-15 -13) scale(1.25)" d="' + heart + '" fill="#ff7fb0"/></svg></div>' +
+    '<p class="out" role="status"></p><button class="main">돌리기</button>';
+  const disc = el.querySelector('.disc'), out = el.querySelector('.out'), btn = el.querySelector('button');
+  let turn = 0;
+  btn.onclick = function () {
+    const i = lot(n), rest = ((turn % 360) + 360) % 360;
+    const stop = (720 - i * step + (Math.random() - .5) * step * .7) % 360;
+    turn += 360 * 6 + (stop - rest + 360) % 360;
+    btn.disabled = true; out.className = 'out'; out.textContent = '두구두구…';
+    disc.style.setProperty('--turn', turn + 'deg');
+    setTimeout(function () { out.textContent = say(items[i]); out.className = 'out hit'; btn.disabled = false; btn.textContent = '다시 돌리기'; },
+      matchMedia('(prefers-reduced-motion: reduce)').matches ? 300 : 4100);
+  };
+  $(home).append(el);
+};
+const turnOf = function (name) { return '오늘은 ' + name + ' 차례!'; };
+wheel('eat', '메뉴 고르기', ['한식', '중식', '양식', '일식', '분식', '패스트푸드'], PINKS, function (x) { return '오늘은 ' + x + '!'; });
+wheel('eat', '메뉴 고를 사람', ['지현', '동완'], PEOPLE, turnOf);
+wheel('date', '데이트 고르기', ['야외 데이트', '실내 데이트', '집 데이트'], PINKS, function (x) { return '오늘은 ' + x + '!'; });
+wheel('date', '데이트 고를 사람', ['지현', '동완'], PEOPLE, turnOf);
+
 const drawWho = function () {
   const old = document.querySelector('[name=who]:checked'), keepWho = old ? old.value : 'couple';
   $('eWho').innerHTML = Object.keys(NAMES).map(function (w) { return '<label class="' + w + '"><input type="radio" name="who" id="who-' + w + '" value="' + w + '"><span>' + NAMES[w] + '</span></label>'; }).join('');
