@@ -122,8 +122,13 @@ const redraw = function (box, html) {
   Object.keys(typed).forEach(function (i) { if ($(i)) $(i).value = typed[i]; });
   if (focus && focus.indexOf('add-') === 0 && box.contains($(focus))) $(focus).focus();
 };
-/* 이름과 주소로 구글맵 검색을 여는 주소 (핸드폰에서는 구글맵 앱이 열린다) */
-const mapUrl = function (place, addr) { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([place, addr].filter(Boolean).join(' ')); };
+/* 이름과 주소로 지도 검색을 여는 버튼들: 국내여행은 네이버지도, 카카오맵, 구글맵, 해외여행은 구글맵만 */
+const mapLinks = function (kind, place, addr) {
+  if (!place && !addr) return '';
+  const q = encodeURIComponent([place, addr].filter(Boolean).join(' ')), list = [['구글맵', 'https://www.google.com/maps/search/?api=1&query=' + q]];
+  if (kind !== '해외여행') list.unshift(['네이버지도', 'https://map.naver.com/p/search/' + encodeURIComponent((addr || place).replace(/\//g, ' '))], ['카카오맵', 'https://map.kakao.com/link/search/' + q.replace(/%2F/g, '%20')]);
+  return list.map(function (m) { return '<a class="map" target="_blank" rel="noopener noreferrer" href="' + esc(m[1]) + '" aria-label="' + esc((place || addr) + ' ' + m[0] + '에서 보기') + '">' + m[0] + '</a>'; }).join('');
+};
 const costOf = function (p) { return p.cost * (p.each ? 2 : 1); };
 const tripDays = function (t) { return Math.max(t.from ? gap(t.from, t.to) + 1 : 1, t.plans.reduce(function (m, p) { return Math.max(m, p.day); }, 1)); };
 const dayLabel = function (t, n) { const inside = t.from && plus(t.from, n - 1) <= t.to; return inside ? human(plus(t.from, n - 1)) : t.from ? '여행 날짜 밖' : ''; };
@@ -137,7 +142,7 @@ const drawTrips = function () {
     for (let n = 1; n <= tripDays(t); n++) {
       const list = t.plans.filter(function (p) { return p.day === n; }).sort(function (a, b) { const x = a.time || '99', y = b.time || '99'; return x < y ? -1 : x > y ? 1 : 0; });
       days += '<div><div class="head"><h5>' + n + '일차<small>' + dayLabel(t, n) + '</small></h5><button class="soft" data-add-plan="' + n + '" data-of="' + esc(t.id) + '" aria-label="' + n + '일차에 계획 추가">추가</button></div>' + (list.map(function (p) {
-        return '<div class="stop"><button class="item" data-plan="' + esc(p.id) + '" data-of="' + esc(t.id) + '"><time>' + (esc(p.time) || '미정') + '</time><span><b>' + esc(p.what) + '</b>' + (p.place && p.place !== p.what ? '<small>' + esc(p.place) + '</small>' : '') + (p.addr ? '<small>' + esc(p.addr) + '</small>' : '') + (p.memo ? '<small>' + esc(p.memo) + '</small>' : '') + '</span>' + (p.cost ? '<span class="cost"><b>' + won(costOf(p)) + '</b>' + (p.each ? '<small>인당 ' + won(p.cost) + '</small>' : '') + '</span>' : '') + '</button>' + (p.place || p.addr ? '<a class="map" target="_blank" rel="noopener noreferrer" href="' + esc(mapUrl(p.place, p.addr)) + '" aria-label="' + esc(p.place || p.addr) + ' 구글맵에서 보기">구글맵에서 보기</a>' : '') + '</div>';
+        return '<div class="stop"><button class="item" data-plan="' + esc(p.id) + '" data-of="' + esc(t.id) + '"><time>' + (esc(p.time) || '미정') + '</time><span><b>' + esc(p.what) + '</b>' + (p.place && p.place !== p.what ? '<small>' + esc(p.place) + '</small>' : '') + (p.addr ? '<small>' + esc(p.addr) + '</small>' : '') + (p.memo ? '<small>' + esc(p.memo) + '</small>' : '') + '</span>' + (p.cost ? '<span class="cost"><b>' + won(costOf(p)) + '</b>' + (p.each ? '<small>인당 ' + won(p.cost) + '</small>' : '') + '</span>' : '') + '</button>' + (p.place || p.addr ? '<div class="maps">' + mapLinks(t.kind, p.place, p.addr) + '</div>' : '') + '</div>';
       }).join('') || '<p class="none">아직 비어 있어요.</p>') + '</div>';
     }
     return '<article class="goal trip" id="trip-' + esc(t.id) + '"><header><div><h3>' + esc(t.name) + '</h3><small>' + esc(t.kind) + ', ' + span + '</small></div><button class="soft" data-trip="' + esc(t.id) + '" aria-label="' + esc(t.name) + ' 여행 수정">수정</button></header><div class="fund">' + fund(t) + '</div><div class="plan"><h4>계획표</h4>' + (cost ? '<small>예상 비용은 둘이 합쳐 ' + won(cost) + '</small>' : '') + '<div class="days">' + days + '</div></div></article>';
@@ -445,7 +450,7 @@ const openTrip = function (t) {
 const planHint = function () {
   const n = num($('pCost').value), place = $('pPlace').value.trim(), addr = $('pAddr').value.trim();
   $('pSum').hidden = !(n && $('pEach').value); $('pSum').textContent = '두 사람이면 ' + won(n * 2);
-  $('pMap').hidden = !(place || addr); $('pMap').href = mapUrl(place, addr);
+  $('pMap').innerHTML = mapLinks(planTrip.kind, place, addr);
 };
 $('planDlg').addEventListener('input', planHint);
 const openPlan = function (t, p, day) {

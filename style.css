@@ -152,7 +152,9 @@ body[data-tab=cal] main>:not(#cal),body[data-tab=bank] main>:not(#bank),body[dat
 .plan .cost small{font-size:13px}
 .stop{background:#0d080b;border-radius:14px;margin-bottom:6px}
 .map{display:inline-flex;align-items:center;min-height:44px;color:var(--pink);font-size:15px;font-weight:500;text-underline-offset:3px}
-.stop .map{margin-left:74px}
+.maps{display:flex;flex-wrap:wrap;gap:0 18px}
+.maps:empty{display:none}
+.stop .maps{margin-left:74px}
 .plan .none{padding:2px 0 6px;font-size:15px}
 .wheels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;max-width:980px;margin:auto}
 .spin{overflow:hidden;background:var(--panel);border-radius:22px;padding:24px 20px;display:grid;justify-items:center;gap:16px;text-align:center}

@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Jua&display=swap">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body data-tab="cal">
 
@@ -158,13 +158,13 @@
  <p id="pSum" class="none" style="padding:0" hidden></p>
  <label>가게나 장소 이름<input id="pPlace" maxlength="100" autocomplete="off" placeholder="예: 도쿄 디즈니랜드"></label>
  <label>주소<input id="pAddr" maxlength="200" autocomplete="off"></label>
- <a id="pMap" class="map" target="_blank" rel="noopener noreferrer" hidden>구글맵에서 확인하기</a>
+ <div id="pMap" class="maps"></div>
  <label>메모<textarea id="pMemo" maxlength="300"></textarea></label>
  <p class="err" role="alert" hidden></p>
  <div class="acts"><button type="button" class="soft warn" data-del>삭제</button><button type="button" class="soft" data-close>닫기</button><button class="main">저장</button></div>
 </form></dialog>
 <div id="toast" role="status" hidden></div>
 
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
