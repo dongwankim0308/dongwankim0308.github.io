@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Jua&display=swap">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body data-tab="cal">
 
@@ -72,7 +72,7 @@
   <div class="in"><div class="row"><h1 aria-label="지현 하트 동완">지현<svg viewBox="0 0 24 22" aria-hidden="true"><path fill="#ff4f90" d="M12 21C5 15.500 1 11.500 1 7a5.800 5.800 0 0 1 11-2.600A5.800 5.800 0 0 1 23 7c0 4.500-4 8.500-11 14Z"/></svg>동완</h1><span><button id="pickPhoto">사진 넣기</button><button id="logout">로그아웃</button></span></div><div><p id="days"></p><p id="next"></p></div></div>
   <input type="file" id="photoFile" accept="image/*" hidden>
  </header>
- <nav id="tabs" aria-label="화면 선택"><button data-tab="cal">캘린더</button><button data-tab="bank">가계부</button><button data-tab="eat">오늘 뭐 먹지?</button><button data-tab="date">오늘 데이트 뭐 하지?</button><button data-tab="trip">여행 계획</button></nav>
+ <nav id="tabs" aria-label="화면 선택"><button data-tab="cal">캘린더</button><button data-tab="bank">가계부</button><button data-tab="eat">오늘 뭐 먹지?</button><button data-tab="date">오늘 데이트 뭐 하지?</button><button data-tab="clean">청소 당첨</button><button data-tab="trip">여행 계획</button></nav>
  <main class="wrap">
   <section id="cal" class="split" aria-label="커플 캘린더">
    <div>
@@ -95,6 +95,9 @@
   </section>
   <section id="eat" class="wheels" aria-label="오늘 뭐 먹지?"></section>
   <section id="date" class="wheels" aria-label="오늘 데이트 뭐 하지?"></section>
+  <section id="clean" class="wheels" aria-label="청소 당첨">
+   <div class="spin chores"><h2>무슨 청소?</h2><div id="chores"></div><button class="soft" id="choresReset">처음부터 다시</button></div>
+  </section>
   <section id="trip" aria-label="여행 계획">
    <div class="bar"><h2>여행 계획</h2><button class="main" id="addTrip">여행 추가</button></div>
    <div class="kinds" id="kinds" role="group" aria-label="여행 분류"></div>
@@ -162,6 +165,6 @@
 </form></dialog>
 <div id="toast" role="status" hidden></div>
 
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

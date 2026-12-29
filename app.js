@@ -307,6 +307,35 @@ wheel('eat', '메뉴 고를 사람', ['지현', '동완'], PEOPLE, turnOf);
 wheel('date', '데이트 고르기', ['야외 데이트', '실내 데이트', '집 데이트'], PINKS, function (x) { return '오늘은 ' + x + '!'; });
 wheel('date', '데이트 고를 사람', ['지현', '동완'], PEOPLE, turnOf);
 
+/* 청소 당첨: 청소를 하나 고르고 사람 룰렛을 돌리면 걸린 사람이 목록에 적힌다 */
+const CHORES = ['설거지', '화장실', '집', '빨래', '분리수거'];
+let chore = 0, caught = {};
+const spinning = function () { return $('clean').querySelector('.spin:last-child .main').disabled; };
+const drawChores = function () {
+  $('chores').innerHTML = CHORES.map(function (c, i) {
+    const who = caught[c];
+    return '<button data-chore="' + i + '" aria-pressed="' + (i === chore) + '">' + c + '<span' + (who ? ' class="' + (who === '지현' ? 'jihyun' : 'dongwan') + '"' : '') + '>' + (who || '아직') + '</span></button>';
+  }).join('');
+  $('clean').querySelector('.spin:last-child h2').textContent = CHORES[chore] + ' 할 사람';
+};
+wheel('clean', '', ['지현', '동완'], PEOPLE, function (who) {
+  const c = CHORES[chore];
+  caught[c] = who;
+  const next = CHORES.findIndex(function (x) { return !caught[x]; });
+  if (next >= 0) chore = next;
+  drawChores();
+  return c + ' 당첨은 ' + who + '!';
+});
+drawChores();
+$('chores').onclick = function (e) {
+  const b = e.target.closest('[data-chore]');
+  if (!b) return;
+  if (spinning()) { toast('룰렛이 멈춘 다음에 골라 주세요.'); return; }
+  chore = Number(b.dataset.chore); drawChores();
+  $('chores').querySelector('[aria-pressed=true]').focus();
+};
+$('choresReset').onclick = function () { if (spinning()) { toast('룰렛이 멈춘 다음에 눌러 주세요.'); return; } caught = {}; chore = 0; drawChores(); $('clean').querySelector('.out').textContent = ''; };
+
 const drawWho = function () {
   const old = document.querySelector('[name=who]:checked'), keepWho = old ? old.value : 'couple';
   $('eWho').innerHTML = Object.keys(NAMES).map(function (w) { return '<label class="' + w + '"><input type="radio" name="who" id="who-' + w + '" value="' + w + '"><span>' + NAMES[w] + '</span></label>'; }).join('');
