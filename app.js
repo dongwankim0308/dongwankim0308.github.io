@@ -358,13 +358,14 @@ const lotto = function (home, title, ideas, label) {
   };
   for (let i = 0; i < 240; i++) step(false);
   paint();
+  store('duo-drawn-' + home, '');
   const pick = function () {
     const month = new Date().getMonth() + 1, all = [];
     Object.keys(ideas).forEach(function (k) { ideas[k].forEach(function (x) { if (typeof x === 'string') all.push([x, k]); else if (x.indexOf(month) > 0) all.push([x[0], k]); }); });
     let old = [];
-    try { old = JSON.parse(localStorage.getItem('duo-drawn-' + home)) || []; } catch (e) {}
+    try { old = JSON.parse(localStorage.getItem('duo-drawn2-' + home)) || []; } catch (e) {}
     const fresh = all.filter(function (x) { return old.indexOf(x[0]) < 0; }), got = fresh[lot(fresh.length)];
-    store('duo-drawn-' + home, JSON.stringify([got[0]].concat(old).slice(0, 10)));
+    store('duo-drawn2-' + home, JSON.stringify([got[0]].concat(old).slice(0, 10)));
     return got;
   };
   btn.onclick = function () {
